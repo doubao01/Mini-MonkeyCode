@@ -319,9 +319,13 @@ impl Inner {
                 self.emit_session_ask(&sid, false);
             }
             "turn/started" => {
-                // 用户发送由壳侧乐观开轮；只有通知触发的后台续跑需要在
-                // 引擎主动开轮时补齐 Desktop 生命周期。
-                if params.get("source").and_then(|v| v.as_str()) != Some("notification") {
+                // 用户发送由壳侧开轮；通知续跑和定时任务由引擎主动开轮。
+                let source = params.get("source").and_then(Value::as_str);
+                let has_cron_id = params
+                    .get("cron_id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| !id.is_empty());
+                if !matches!(source, Some("notification" | "cron")) && !has_cron_id {
                     return;
                 }
                 let sid = self.shell_sid_of(
@@ -475,7 +479,7 @@ impl Inner {
                 let status = match stop_reason {
                     "complete" => SessionStatus::Idle,
                     "error" => SessionStatus::Error,
-                    "max_turns" => SessionStatus::Error,
+                    "max_turns" | "incomplete:length" | "incomplete:transport" => SessionStatus::Error,
                     "interrupted" => SessionStatus::Interrupted,
                     other => {
                         eprintln!("[desktop] 未知 turn/stopped.stop_reason={other},按 error 收尾");
@@ -492,7 +496,10 @@ impl Inner {
                 } else {
                     status
                 };
-                if stop_reason == "error" && !err.is_empty() && !terminal_error_seen {
+                if matches!(stop_reason, "error" | "incomplete:length" | "incomplete:transport")
+                    && !err.is_empty()
+                    && !terminal_error_seen
+                {
                     self.push_frame(&sid, |seq| frame::task_error_pending(&err, seq));
                 }
                 self.push_frame(&sid, frame::task_ended);

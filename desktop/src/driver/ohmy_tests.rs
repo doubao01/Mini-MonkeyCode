@@ -6281,6 +6281,52 @@ fn notification_turn_started_opens_idle_session_once() {
 }
 
 #[test]
+fn scheduled_turn_updates_only_its_session() {
+    for (tag, started) in [
+        (
+            "scheduled-turn-source",
+            json!({ "session_id": "engine1", "source": "cron" }),
+        ),
+        (
+            "scheduled-turn-id",
+            json!({ "session_id": "engine1", "cron_id": "job1" }),
+        ),
+    ] {
+        let inner = bare_inner(tag);
+        {
+            let mut sessions = inner.sess.sessions.lock().unwrap();
+            for (sid, engine_id) in [("shell1", "engine1"), ("shell2", "engine2")] {
+                let mut session = bare_session(sid);
+                session.engine_id = engine_id.into();
+                session.running = false;
+                sessions.insert(sid.into(), session);
+            }
+        }
+
+        inner.handle_notification("turn/started", json!({ "session_id": "engine1" }));
+        assert!(journal_frames(&inner, "shell1").is_empty());
+
+        inner.handle_notification("turn/started", started.clone());
+        inner.handle_notification("turn/started", started);
+        assert!(inner.sess.sessions.lock().unwrap()["shell1"].running);
+        assert_eq!(inner.read_sidecar("shell1")["status"], "running");
+
+        inner.handle_notification(
+            "turn/stopped",
+            json!({ "session_id": "engine1", "stop_reason": "complete" }),
+        );
+        assert!(!inner.sess.sessions.lock().unwrap()["shell1"].running);
+        assert_eq!(inner.read_sidecar("shell1")["status"], "idle");
+        let frames = journal_frames(&inner, "shell1");
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0]["type"], "task-started");
+        assert_eq!(frames[1]["type"], "task-ended");
+        assert!(!inner.sess.sessions.lock().unwrap()["shell2"].running);
+        assert!(journal_frames(&inner, "shell2").is_empty());
+    }
+}
+
+#[test]
 fn send_message_async_launched_closes_dispatch_card_with_friendly_text() {
     let inner = bare_inner("send-message-async");
     inner
