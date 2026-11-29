@@ -113,8 +113,10 @@ export async function repoListDir(id: string, dir: string): Promise<RepoEntry[]>
 /** 读文件全文(壳侧 1MB 上限,超限/目录以 {error} 拒绝)。 */
 export async function repoReadFile(id: string, path: string): Promise<string> {
   if (!inDesktopShell()) return "";
-  const r = await call<{ path?: string; content?: string }>(id, "repo_read_file", { path });
-  return unwrap(r, {}).content ?? "";
+  const r = await call<{ content?: string }>(id, "repo_read_file", { path });
+  const result = unwrap(r, {});
+  if (typeof result.content !== "string") throw new Error("Invalid repo_read_file response");
+  return result.content;
 }
 
 /** 单文件相对 HEAD 的 unified diff("" = 无差异;未跟踪文件是全新增 diff)。 */

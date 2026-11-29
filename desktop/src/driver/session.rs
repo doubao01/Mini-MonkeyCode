@@ -4321,7 +4321,10 @@ impl Inner {
     /// 引擎侧会话目录(messages.jsonl 所在)。engine_id 同样是引擎给的、
     /// 会被 remove_dir_all 的目录名,守卫标准与壳 sid 一致。
     pub(super) fn engine_session_dir(&self, engine_id: &str) -> Option<PathBuf> {
-        valid_session_id(engine_id).then(|| self.engine_dir.join("sessions").join(engine_id))
+        valid_session_id(engine_id).then(|| match super::transport::SESSIONS_DIR.get() {
+            Some(root) => root.join(engine_id),
+            None => self.engine_dir.join("sessions").join(engine_id),
+        })
     }
 
     fn session_materialize_journal(&self, id: &str) -> Option<PathBuf> {

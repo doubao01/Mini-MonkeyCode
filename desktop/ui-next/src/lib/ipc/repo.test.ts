@@ -64,6 +64,11 @@ describe("repo_* 会话查询", () => {
     expect(await repoChanges("s1")).toEqual({ changes: [], isGitRepo: false });
   });
 
+  it("repo_read_file 缺少 content 时报错，不让右侧预览静默空白", async () => {
+    stubInvoke(() => Promise.resolve({ result: { path: "a.txt" } }));
+    await expect(repoReadFile("s1", "a.txt")).rejects.toThrow("Invalid repo_read_file response");
+  });
+
   it("异常外部形状安全降级或成为可捕获错误", async () => {
     stubInvoke((_cmd, args) => {
       if (args?.kind === "repo_file_changes") return Promise.resolve({ result: { stale: true } });

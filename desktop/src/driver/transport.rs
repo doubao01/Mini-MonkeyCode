@@ -220,6 +220,10 @@ const CRASH_LOG_KEEP: usize = 3;
 /// (启动超时后残留、重启中途自行退出)几分钟后咽气,会被当成当前引擎崩溃:
 /// 摘掉活引擎的句柄、发崩溃横幅、再排一次自动重启。
 static NEXT_ENGINE_INSTANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+/// 会话目录覆盖(仅由支持 sessionStorageOverride 的本机引擎设置)。
+/// 用静态 OnceLock 而非 TransportState 字段:测试替身构造 TransportState 时
+/// 无需为这条生产路径补字段。
+pub(super) static SESSIONS_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// 把崩溃当时的引擎日志另存一份。start 的 `.prev` 轮转只保留上一次运行,
 /// 而自动重启是连着退避重试好几轮的——首次崩溃(最有诊断价值的那次)会被
@@ -326,12 +330,11 @@ impl OhmyDriver {
         }
         let log_file = std::fs::File::create(&log_path).ok();
 
-        // 引擎私有配置目录(OHMYAGENT_CONFIG_DIR):settings/sessions/mcp 等
-        // 全部派生路径随之落在 app_config_dir/ohmyagent,不再接管全局 ~/.ohmyagent。
-        // 一次性迁移:旧接管目录的 sessions 拷过来(sidecar 权威过滤,多拷无害)。
+        // settings/mcp 仍存放在壳私有目录；支持会话目录覆盖的本机引擎单独接收会话路径。
+
         let engine_dir = cfg_dir.join("ohmyagent");
         let process_home = app.process_home();
-        migrate_legacy_sessions(&engine_dir, process_home.as_deref());
+
 
         // 目录先建好:本机分支 cwd 要用,WSL 分支 prepare 的 wslpath 要翻译它们
         std::fs::create_dir_all(&engine_dir)
@@ -356,6 +359,15 @@ impl OhmyDriver {
         }
         let (mut cmd, wsl_ctx) =
             build_engine_command(cfg, app.as_ref(), &engine_dir, &chat_workspaces_dir)?;
+        let home_sessions_dir = process_home
+            .as_ref()
+            .filter(|home| home.is_absolute() && wsl_ctx.is_none())
+            .map(|home| home.join(".ohmyagent").join("sessions"));
+        if let Some(dir) = &home_sessions_dir {
+            cmd.env("OHMYAGENT_SESSIONS_DIR", dir);
+        } else {
+            cmd.env_remove("OHMYAGENT_SESSIONS_DIR");
+        }
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(log_file.map(Stdio::from).unwrap_or_else(Stdio::null));
@@ -647,6 +659,13 @@ impl OhmyDriver {
                     format!("ohmyagent 未在 {ready_budget} 秒内就绪(查看 ohmyagent.log)"),
                 ))
             }
+        }
+        // 未声明覆盖能力的旧引擎，会话仍留在私有配置目录。
+        match home_sessions_dir {
+            Some(dir) if inner.has_cap("sessionStorageOverride") => {
+                let _ = SESSIONS_DIR.set(dir);
+            }
+            _ => migrate_legacy_sessions(&inner.engine_dir, process_home.as_deref()),
         }
         eprintln!("[desktop] ohmyagent 引擎就绪");
         Ok(OhmyDriver(inner))

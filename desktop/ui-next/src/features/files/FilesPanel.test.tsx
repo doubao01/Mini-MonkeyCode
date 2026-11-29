@@ -94,6 +94,25 @@ describe("文件面板", () => {
     expect(screen.queryByText("选择要预览的文件")).toBeNull();
   });
 
+  it("读取失败时右侧显示错误，不再静默空白", async () => {
+    (window as unknown as { __TAURI__?: unknown }).__TAURI__ = {
+      core: {
+        invoke: (cmd: string, args?: Record<string, unknown>) => {
+          if (cmd !== "session_call") return Promise.resolve(null);
+          const kind = String(args?.kind);
+          if (kind === "repo_file_list") return Promise.resolve({ result: [entry("broken.txt", "broken.txt")] });
+          if (kind === "repo_file_changes") return Promise.resolve({ result: [], is_git_repo: false });
+          if (kind === "repo_read_file") return Promise.resolve({ error: "读取文件失败: access denied" });
+          return Promise.resolve({ result: null });
+        },
+      },
+    };
+    render(<FilesPanel sessionId="s1" tab="files" />);
+    await userEvent.click(await screen.findByRole("button", { name: /broken\.txt/ }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("access denied");
+  });
+
   it("Markdown 相对图片走 upload_read,相对文件链接走 repo_reveal(workdir 缺省也可用)", async () => {
     const calls = stubShell({
       list: { "": [entry("README.md", "docs/README.md")] },
