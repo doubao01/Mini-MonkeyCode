@@ -112,7 +112,6 @@ export function Tree({
     setErr(""); // 上一轮的陈旧错误随刷新清场
     for (const dir of [...loadedRef.current]) void reload(dir);
     // reload 只读 refs;信号边沿触发,不随普通帧重跑
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshToken]);
 
   // 展开/收起目录(展开时懒加载子项,已缓存的即时展开)
@@ -162,6 +161,7 @@ export function Tree({
           <button
             type="button"
             title={en.path}
+            aria-expanded={en.isDir ? open : undefined}
             onClick={() => (en.isDir ? toggleDir(en.path) : onOpenFile(en))}
             className={`flex min-w-0 items-center gap-2 ${activePath === en.path ? "menu-active" : ""}`}
             style={{ paddingLeft: 8 + depth * 16 }}

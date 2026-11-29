@@ -7,6 +7,14 @@ import { parseUnifiedDiff, type DiffRow } from "@/lib/util/diff";
 
 export function DiffView({ text }: { text: string }) {
   const rows = useMemo(() => parseUnifiedDiff(text), [text]);
+  const stat = useMemo(
+    () => rows.reduce((acc, r) => {
+      if (r.kind === "add") acc.add += 1;
+      else if (r.kind === "del") acc.del += 1;
+      return acc;
+    }, { add: 0, del: 0 }),
+    [rows],
+  );
   if (!rows.some((r) => r.kind === "hunk")) {
     // 非 diff 内容(错误/提示文案)按纯文本兜底
     return (
@@ -17,6 +25,10 @@ export function DiffView({ text }: { text: string }) {
   }
   return (
     <div className="select-text py-1 font-mono text-xs leading-relaxed">
+      <div className="sticky top-0 z-10 flex gap-2 border-b border-base-300 bg-base-100/95 px-4 py-1 text-base-content/60 backdrop-blur">
+        <span className="text-success">+{stat.add}</span>
+        <span className="text-error">−{stat.del}</span>
+      </div>
       {rows.map((row, i) => (
         <Row key={i} row={row} />
       ))}

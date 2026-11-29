@@ -39,6 +39,9 @@ describe("diff 视图", () => {
     // 增删标记列
     expect(screen.getByText("+")).toBeTruthy();
     expect(screen.getByText("-")).toBeTruthy();
+    // 顶部增删统计
+    expect(screen.getByText("+1")).toBeTruthy();
+    expect(screen.getByText("−1")).toBeTruthy();
     // meta 行原样保留
     expect(screen.getByText("\\ No newline at end of file")).toBeTruthy();
   });

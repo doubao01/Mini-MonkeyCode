@@ -2,11 +2,13 @@
 // (loading/error/ready),ready 再按模式分流——文件(空/二进制占位、
 // Markdown 渲染/代码高亮)与 diff(空 diff 占位、unified diff 渲染)。超限文件在壳侧
 // 以 {error} 拒绝,走 error 态外显原因。
-import { IconFolderOpen, IconX } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconFolderOpen, IconX } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/markdown/Markdown";
 import { useI18n } from "@/lib/i18n";
 import { isMacShell } from "@/lib/ipc/host";
+import { copyTextResult } from "@/lib/util/clipboard";
 import { resolveMarkdownPath } from "@/lib/util/markdownPaths";
 import { CodeView } from "./CodeView";
 import { DiffView } from "./DiffView";
@@ -47,12 +49,33 @@ export function Preview({
 }) {
   const { t } = useI18n();
   const meta = status ? statusMeta(status) : undefined;
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+  const copy = async () => {
+    const ok = await copyTextResult(model.text);
+    if (!ok) return;
+    setCopied(true);
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-t border-base-300 px-4 py-1.5">
         <span className="shrink-0 font-mono text-xs font-semibold">{basename(model.path)}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-base-content/45">{model.path}</span>
         {meta && <span className={`badge badge-soft badge-xs shrink-0 ${meta.badgeClass}`}>{t(meta.labelKey)}</span>}
+        {model.state === "ready" && !!model.text && (
+          <button
+            type="button"
+            aria-label={t(copied ? "md.copied" : "md.copy")}
+            title={t(copied ? "md.copied" : "md.copy")}
+            onClick={() => void copy()}
+            className="btn btn-ghost btn-square btn-xs shrink-0"
+          >
+            {copied ? <IconCheck size={13} stroke={1.75} aria-hidden className="text-success" /> : <IconCopy size={13} stroke={1.75} aria-hidden />}
+          </button>
+        )}
         {onReveal && (
           <button
             type="button"
@@ -102,10 +125,12 @@ function PreviewBody({ model, resources }: { model: PreviewModel; resources?: Pr
     return <DiffView text={model.text} />;
   }
   // 图片文件:壳已按扩展名读出 data URL,直接内联渲染(<img> 带不了鉴权头,
-  // data URL 最稳)。居中 + contain,不裁切、不撑出横滚条。
+  // data URL 最稳)。min-h-0 让 flex 子项能收缩到容器高度,h-full 给
+  // object-contain 一个真实高度参照——只写 max-h-full 时百分比高度在
+  // flex 容器里算不出来,超高图片会顶破预览区。
   if (model.dataUrl) {
     return (
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex h-full min-h-0 items-center justify-center p-4">
         <img src={model.dataUrl} alt={basename(model.path)} className="max-h-full max-w-full object-contain" />
       </div>
     );

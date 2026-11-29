@@ -2,6 +2,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/util/clipboard", () => ({ copyTextResult: vi.fn(async () => true) }));
+
 import { Preview, type PreviewModel } from "./Preview";
 
 const model = (over: Partial<PreviewModel>): PreviewModel => ({
@@ -105,6 +107,13 @@ describe("预览窗格", () => {
     render(<Preview model={model({ path: "note.txt", text: "hello" })} onClose={() => {}} />);
     expect(screen.getByText("hello")).toBeTruthy();
     expect(screen.getByText("1")).toBeTruthy();
+  });
+
+  it("ready 文件头提供复制入口,点击反馈已复制", async () => {
+    render(<Preview model={model({ path: "note.txt", text: "hello" })} onClose={() => {}} />);
+    const btn = screen.getByRole("button", { name: "复制" });
+    await userEvent.click(btn);
+    expect(await screen.findByRole("button", { name: "已复制" })).toBeTruthy();
   });
 
   it("diff 态:空 diff 占位;有 hunk 走 diff 渲染", () => {
