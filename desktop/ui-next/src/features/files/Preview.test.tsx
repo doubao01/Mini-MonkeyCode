@@ -109,6 +109,13 @@ describe("预览窗格", () => {
     expect(screen.getByText("1")).toBeTruthy();
   });
 
+  it("预览头文件名与全路径带 title,超长路径 hover 可见", () => {
+    const path = "docs/very/deep/nested/超长路径文件名称.md";
+    render(<Preview model={model({ path, text: "x" })} onClose={() => {}} />);
+    expect(screen.getByText("超长路径文件名称.md").getAttribute("title")).toBe("超长路径文件名称.md");
+    expect(screen.getByText(path).getAttribute("title")).toBe(path);
+  });
+
   it("图片加载失败回落人话,切换 data URL 后重试", async () => {
     const { rerender } = render(<Preview model={model({ path: "assets/cat.png", text: "", dataUrl: "data:image/png;base64,BAD" })} onClose={() => {}} />);
     const img = screen.getByRole("img", { name: "cat.png" });

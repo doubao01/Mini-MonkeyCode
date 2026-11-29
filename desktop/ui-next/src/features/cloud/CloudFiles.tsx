@@ -437,7 +437,7 @@ export function CloudFiles({
             {files.map((f) => (
               <li key={f.path} className="group">
                 {isDir(f) ? (
-                  <button type="button" className={vmId ? "pe-9" : undefined} onClick={() => setDir(f.path)}>
+                  <button type="button" title={f.path} className={vmId ? "pe-9" : undefined} onClick={() => setDir(f.path)}>
                     <IconFolder size={14} stroke={1.75} aria-hidden className="shrink-0 text-primary/60" />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
                   </button>
@@ -446,6 +446,7 @@ export function CloudFiles({
                   // 面板就只剩半个用途(旧 UI filesdrawer.tsx:428 点行即预览)
                   <button
                     type="button"
+                    title={f.path}
                     className={`${vmId ? "pe-9 " : ""}${preview?.path === f.path && preview.mode === "file" ? "menu-active" : ""}`}
                     onClick={() => openFile(f.path, f.size)}
                   >
