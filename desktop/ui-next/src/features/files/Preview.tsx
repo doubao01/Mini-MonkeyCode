@@ -33,6 +33,25 @@ export interface PreviewResourceAdapter {
   onLocalLink?: (path: string) => void;
 }
 
+/** 图片预览:min-h-0 让 flex 子项收缩到容器高度,h-full 给 object-contain
+ *  一个真实高度参照(只写 max-h-full 在 flex 里算不出百分比高度,超高图会
+ *  顶破预览区);损坏/空 data URL 回落到一句人话,不留浏览器破图图标。 */
+function ImagePreview({ dataUrl, name }: { dataUrl: string; name: string }) {
+  const { t } = useI18n();
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Placeholder text={t("files.preview.imageFailed")} />;
+  return (
+    <div className="flex h-full min-h-0 items-center justify-center p-4">
+      <img
+        src={dataUrl}
+        alt={name}
+        onError={() => setFailed(true)}
+        className="max-h-full max-w-full object-contain"
+      />
+    </div>
+  );
+}
+
 export function Preview({
   model,
   status,
@@ -125,16 +144,9 @@ function PreviewBody({ model, resources }: { model: PreviewModel; resources?: Pr
     return <DiffView text={model.text} />;
   }
   // 图片文件:壳已按扩展名读出 data URL,直接内联渲染(<img> 带不了鉴权头,
-  // data URL 最稳)。min-h-0 让 flex 子项能收缩到容器高度,h-full 给
-  // object-contain 一个真实高度参照——只写 max-h-full 时百分比高度在
-  // flex 容器里算不出来,超高图片会顶破预览区。
-  if (model.dataUrl) {
-    return (
-      <div className="flex h-full min-h-0 items-center justify-center p-4">
-        <img src={model.dataUrl} alt={basename(model.path)} className="max-h-full max-w-full object-contain" />
-      </div>
-    );
-  }
+  // data URL 最稳)。超高图片的自适应与损坏兜底见 ImagePreview。
+  // key 绑 dataUrl:换图即重建子组件,failed 态自然复位,不必用 effect 同步 setState
+  if (model.dataUrl) return <ImagePreview key={model.dataUrl} dataUrl={model.dataUrl} name={basename(model.path)} />;
   if (!model.text) return <Placeholder text={t("files.preview.empty")} />;
   if (model.text.includes("\0")) return <Placeholder text={t("files.preview.binary")} />;
   if (/\.(?:md|markdown)$/i.test(model.path)) {

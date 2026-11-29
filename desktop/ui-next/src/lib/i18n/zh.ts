@@ -983,6 +983,7 @@ export const zh = {
   "files.preview.close": "关闭预览",
   "files.preview.empty": "(空文件)",
   "files.preview.binary": "二进制文件,不支持预览",
+  "files.preview.imageFailed": "图片加载失败,文件可能已损坏",
   "files.preview.noDiff": "(无差异)",
   "files.preview.error": "✗ {message}",
   "files.status.added": "新增",

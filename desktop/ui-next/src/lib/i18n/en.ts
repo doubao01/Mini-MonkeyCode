@@ -959,6 +959,7 @@ export const en: Record<MessageKey, string> = {
   "files.preview.close": "Close preview",
   "files.preview.empty": "(empty file)",
   "files.preview.binary": "Binary file, preview not supported",
+  "files.preview.imageFailed": "Image failed to load; the file may be corrupted",
   "files.preview.noDiff": "(no changes)",
   "files.preview.error": "✗ {message}",
   "files.status.added": "Added",

@@ -109,6 +109,19 @@ describe("预览窗格", () => {
     expect(screen.getByText("1")).toBeTruthy();
   });
 
+  it("图片加载失败回落人话,切换 data URL 后重试", async () => {
+    const { rerender } = render(<Preview model={model({ path: "assets/cat.png", text: "", dataUrl: "data:image/png;base64,BAD" })} onClose={() => {}} />);
+    const img = screen.getByRole("img", { name: "cat.png" });
+    await userEvent.click(img);
+    // 直接派发 error 事件模拟损坏图片
+    img.dispatchEvent(new Event("error"));
+    expect(await screen.findByText("图片加载失败,文件可能已损坏")).toBeTruthy();
+    // 换一张图应重试加载,不再停在失败态
+    rerender(<Preview model={model({ path: "assets/cat.png", text: "", dataUrl: "data:image/png;base64,OK" })} onClose={() => {}} />);
+    expect(screen.getByRole("img", { name: "cat.png" })).toBeTruthy();
+    expect(screen.queryByText("图片加载失败,文件可能已损坏")).toBeNull();
+  });
+
   it("ready 文件头提供复制入口,点击反馈已复制", async () => {
     render(<Preview model={model({ path: "note.txt", text: "hello" })} onClose={() => {}} />);
     const btn = screen.getByRole("button", { name: "复制" });
