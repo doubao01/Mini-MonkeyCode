@@ -95,6 +95,12 @@ describe("预览窗格", () => {
     expect(localImageUrl).toHaveBeenCalledTimes(2);
   });
 
+  it("图片 data URL 渲染为 <img>", () => {
+    render(<Preview model={model({ path: "assets/cat.png", text: "", dataUrl: "data:image/png;base64,AA==" })} onClose={() => {}} />);
+    const img = screen.getByRole("img", { name: "cat.png" });
+    expect(img.getAttribute("src")).toBe("data:image/png;base64,AA==");
+  });
+
   it("其他文件正文走代码预览(行号可见)", () => {
     render(<Preview model={model({ path: "note.txt", text: "hello" })} onClose={() => {}} />);
     expect(screen.getByText("hello")).toBeTruthy();

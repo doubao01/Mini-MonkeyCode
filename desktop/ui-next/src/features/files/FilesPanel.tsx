@@ -14,7 +14,8 @@ import { IconFolderOpen, IconRefresh } from "@tabler/icons-react";
 
 import { useI18n } from "@/lib/i18n";
 import { isMacShell } from "@/lib/ipc/host";
-import { repoChanges, repoFileDiff, repoListDir, repoReadFile, repoReveal, type RepoChange, type RepoEntry } from "@/lib/ipc/repo";
+import { repoArtifactRead, repoChanges, repoFileDiff, repoListDir, repoReadFile, repoReveal, type RepoChange, type RepoEntry } from "@/lib/ipc/repo";
+import { isImagePath } from "@/lib/ipc/uploads";
 import { uploadFileURL } from "@/lib/ipc/uploads";
 import { copyText } from "@/lib/util/clipboard";
 import { useEscLayer } from "@/lib/util/escLayer";
@@ -138,6 +139,24 @@ export function FilesPanel({
   const openFile = (entry: RepoEntry) => {
     const req = ++reqRef.current;
     setPreview({ path: entry.path, mode: "file", state: "loading", text: "" });
+    // 图片不能走 repo_read_file(它按 UTF-8 文本读,二进制会变乱码/二进制占位);
+    // 壳的 repo_artifact_read 按扩展名回 data URL,与 Markdown 内图同口径。
+    if (isImagePath(entry.path)) {
+      repoArtifactRead(sessionId, entry.path).then(
+        (artifact) => {
+          if (req !== reqRef.current) return;
+          if (artifact.kind === "image") {
+            setPreview({ path: entry.path, mode: "file", state: "ready", text: "", dataUrl: artifact.dataUrl });
+          } else {
+            setPreview({ path: entry.path, mode: "file", state: "ready", text: artifact.content });
+          }
+        },
+        (e: unknown) => {
+          if (req === reqRef.current) setPreview({ path: entry.path, mode: "file", state: "error", text: errText(e) });
+        },
+      );
+      return;
+    }
     repoReadFile(sessionId, entry.path).then(
       (content) => {
         if (req === reqRef.current) setPreview({ path: entry.path, mode: "file", state: "ready", text: content });

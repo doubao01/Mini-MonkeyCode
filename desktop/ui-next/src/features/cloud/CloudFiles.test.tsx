@@ -131,6 +131,26 @@ describe("CloudFiles", () => {
   });
 
   // 只能下载不能看,文件面板就只剩半个用途(旧 UI filesdrawer.tsx:428 点行即预览)
+  it("点图片文件:读回 base64 拼 data URL 渲染 <img>,不按 UTF-8 解码", async () => {
+    const calls: { kind: string; payload?: Record<string, unknown> }[] = [];
+    const ctl: CloudControl = {
+      call<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
+        calls.push({ kind, payload });
+        if (kind === "repo_file_list") {
+          return Promise.resolve({ files: [{ name: "cat.png", path: "assets/cat.png", entry_mode: 1, size: 12 }] } as T);
+        }
+        if (kind === "repo_file_changes") return Promise.resolve({ changes: [] } as T);
+        if (kind === "repo_read_file") return Promise.resolve({ content: b64encode("PNGDATA") } as T);
+        return Promise.resolve({} as T);
+      },
+      revive: vi.fn(), close: vi.fn(), isClosed: () => false,
+    };
+    render(<CloudFiles taskId="t1" vmId="vm1" borrowControl={lend(ctl)} />);
+    await userEvent.click(await screen.findByText("cat.png"));
+    const img = await screen.findByRole("img", { name: "cat.png" });
+    expect(img.getAttribute("src")).toBe(`data:image/png;base64,${b64encode("PNGDATA")}`);
+  });
+
   it("点文件行:repo_read_file 取正文(base64 解码)进预览,Esc 只关预览", async () => {
     const { ctl, calls } = fakeControl();
     render(<CloudFiles taskId="t1" vmId="vm1" borrowControl={lend(ctl)} />);

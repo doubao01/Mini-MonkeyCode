@@ -20,6 +20,8 @@ export interface PreviewModel {
   state: "loading" | "error" | "ready";
   /** ready:文件内容或 diff 文本;error:错误消息;loading:空串 */
   text: string;
+  /** 图片文件的 data URL(壳 repo_artifact_read 回包);有值时优先渲染 <img>。 */
+  dataUrl?: string;
 }
 
 export interface PreviewResourceAdapter {
@@ -98,6 +100,15 @@ function PreviewBody({ model, resources }: { model: PreviewModel; resources?: Pr
   if (model.mode === "diff") {
     if (!model.text.trim()) return <Placeholder text={t("files.preview.noDiff")} />;
     return <DiffView text={model.text} />;
+  }
+  // 图片文件:壳已按扩展名读出 data URL,直接内联渲染(<img> 带不了鉴权头,
+  // data URL 最稳)。居中 + contain,不裁切、不撑出横滚条。
+  if (model.dataUrl) {
+    return (
+      <div className="flex min-h-full items-center justify-center p-4">
+        <img src={model.dataUrl} alt={basename(model.path)} className="max-h-full max-w-full object-contain" />
+      </div>
+    );
   }
   if (!model.text) return <Placeholder text={t("files.preview.empty")} />;
   if (model.text.includes("\0")) return <Placeholder text={t("files.preview.binary")} />;

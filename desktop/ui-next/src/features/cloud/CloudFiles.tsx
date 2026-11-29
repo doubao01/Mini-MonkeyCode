@@ -235,6 +235,25 @@ export function CloudFiles({
       return;
     }
     setPreview({ path: rel, mode: "file", state: "loading", text: "" });
+    // 图片按扩展名分流:read_file 返回 base64,直接拼 data URL,不按 UTF-8
+    // 解码(否则二进制损坏、图片预览变乱码)。与本地 FilesPanel 同口径。
+    const ext = rel.match(/\.([^./]+)$/)?.[1]?.toLowerCase() ?? "";
+    if (IMAGE_MIME[ext]) {
+      const mime = IMAGE_MIME[ext];
+      readFile(rel)
+        .then((result) => {
+          if (req !== reqRef.current) return;
+          if (readTooLarge(result)) {
+            setPreview({ path: rel, mode: "file", state: "error", text: tooLargeText(result.total_size) });
+            return;
+          }
+          setPreview({ path: rel, mode: "file", state: "ready", text: "", dataUrl: `data:${mime};base64,${result.content ?? ""}` });
+        })
+        .catch((e: unknown) => {
+          if (req === reqRef.current) setPreview({ path: rel, mode: "file", state: "error", text: e instanceof Error ? e.message : String(e) });
+        });
+      return;
+    }
     readFile(rel)
       .then((result) => {
         if (req !== reqRef.current) return;

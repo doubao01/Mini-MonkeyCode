@@ -46,6 +46,12 @@ function stubShell(opts: {
         if (kind === "repo_file_changes") return Promise.resolve(opts.changes ?? { result: [], is_git_repo: true });
         if (kind === "repo_read_file") return Promise.resolve({ result: { content: opts.content ?? "" } });
         if (kind === "repo_file_diff") return Promise.resolve({ result: { diff: opts.diff ?? "" } });
+        if (kind === "repo_artifact_read") {
+          const artPath = String(payload.path ?? "");
+          return Promise.resolve({ result: /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(artPath)
+            ? { path: artPath, kind: "image", mime: "image/png", data_url: opts.imageUrl ?? "data:image/png;base64,AA==" }
+            : { path: artPath, kind: "text", mime: "text/plain", content: opts.content ?? "" } });
+        }
         if (kind === "repo_reveal") return Promise.resolve(opts.reveal ?? { result: { ok: true } });
         return Promise.resolve({ result: null });
       },
@@ -92,6 +98,20 @@ describe("文件面板", () => {
     expect(await screen.findByText("hello world")).toBeTruthy();
     expect(screen.getByText("1")).toBeTruthy(); // 行号
     expect(screen.queryByText("选择要预览的文件")).toBeNull();
+  });
+
+  it("点击图片文件走 repo_artifact_read,右侧渲染 <img> 而非乱码", async () => {
+    const calls = stubShell({
+      list: { "": [entry("cat.png", "assets/cat.png")] },
+      imageUrl: "data:image/png;base64,AQID",
+    });
+    render(<FilesPanel sessionId="s1" tab="files" />);
+    await userEvent.click(await screen.findByRole("button", { name: /cat\.png/ }));
+    const img = await screen.findByRole("img", { name: "cat.png" });
+    expect(img.getAttribute("src")).toBe("data:image/png;base64,AQID");
+    expect(calls).toContainEqual({ kind: "repo_artifact_read", payload: { path: "assets/cat.png" } });
+    // 图片不走文本读取通道
+    expect(calls.some((c) => c.kind === "repo_read_file")).toBe(false);
   });
 
   it("读取失败时右侧显示错误，不再静默空白", async () => {
